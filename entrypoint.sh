@@ -25,8 +25,16 @@ log() { printf '%s entrypoint: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"; }
 
 ensure_keychain() {
   export GNUPGHOME="${GNUPGHOME:-$HOME/.gnupg}"
-  mkdir -p "$GNUPGHOME"
-  chmod 700 "$GNUPGHOME"
+
+  # A bind-mounted home owned by another user is the common deployment
+  # mistake. gpg needs to own its directory and set it to 700, so say what is
+  # wrong once rather than looping on a chmod that can never succeed.
+  if ! mkdir -p "$GNUPGHOME" 2>/dev/null || ! chmod 700 "$GNUPGHOME" 2>/dev/null; then
+    log "ERROR: cannot prepare ${GNUPGHOME}"
+    log "ERROR: $HOME must be writable by uid $(id -u); if it is a bind mount,"
+    log "ERROR: run: chown -R $(id -u):$(id -g) <host path>"
+    exit 1
+  fi
 
   if ! gpg --list-secret-keys --with-colons 2>/dev/null | grep -q '^sec'; then
     log 'no GPG key yet, generating one for the password store'
