@@ -31,7 +31,7 @@ One-time login (interactive, needs your password and 2FA):
 
 ```bash
 docker run --rm -it -v bridge-state:/home/bridge \
-  ghcr.io/OWNER/proton-bridge-image:latest init
+  ghcr.io/nyactl/proton-bridge-image:latest init
 # >>> login
 # >>> info     # note the generated username and password
 # >>> exit
@@ -43,7 +43,7 @@ Then run it:
 docker run -d --name proton-bridge \
   -v bridge-state:/home/bridge \
   --restart unless-stopped \
-  ghcr.io/OWNER/proton-bridge-image:latest
+  ghcr.io/nyactl/proton-bridge-image:latest
 ```
 
 IMAP is on 143 and SMTP on 25. Publish them on loopback only
