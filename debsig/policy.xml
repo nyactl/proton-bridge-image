@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!DOCTYPE Policy SYSTEM "https://www.debian.org/debsig/1.0/policy.dtd">
+<!--
+  debsig-verify policy for Proton's Bridge signing key.
+
+  @KEY_ID@ is substituted at build time with the long key id, which must match
+  both the keyring directory name and the key actually shipped in keys/. If
+  they disagree, verification fails and the build stops.
+-->
+<Policy xmlns="https://www.debian.org/debsig/1.0/">
+
+  <Origin Name="Proton"
+          id="@KEY_ID@"
+          Description="Proton Technologies AG (Proton Mail Bridge developers)"/>
+
+  <Selection>
+    <Required Type="origin" File="debsig.gpg" id="@KEY_ID@"/>
+  </Selection>
+
+  <Verification MinOptional="0">
+    <Required Type="origin" File="debsig.gpg" id="@KEY_ID@"/>
+  </Verification>
+
+</Policy>
