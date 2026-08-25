@@ -18,6 +18,10 @@ ARG BRIDGE_SHA256=6b0318f4f425ef1a19b63e2bd589bc1036d95f073cb9ac26b42c0fc63a8bc2
 # Long key id of Proton's Bridge signing key. The keyring and policy
 # directories are named after it, which is how debsig-verify finds them.
 ARG BRIDGE_KEY_ID=E2C75D68E6234B07
+# Full fingerprint of that key. Checked against the committed key file before
+# it is trusted, so replacing keys/bridge_pubkey.gpg cannot quietly redirect
+# the trust anchor — the build fails instead.
+ARG BRIDGE_KEY_FPR=D51E64D3E63EDC3EEF7864CEE2C75D68E6234B07
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -34,8 +38,12 @@ RUN set -eux; \
       "https://proton.me/download/bridge/protonmail-bridge_${BRIDGE_VERSION}-1_amd64.deb"; \
     echo "${BRIDGE_SHA256}  bridge.deb" | sha256sum -c -; \
     \
-    # The key we ship must be the one the policy names; a mismatched keyring
-    # would make debsig-verify fail closed rather than pass silently.
+    # The shipped key must be Proton's, not merely a well-formed key.
+    actual_fpr="$(gpg --show-keys --with-colons /tmp/bridge_pubkey.gpg \
+                  | awk -F: '/^fpr/ {print $10; exit}')"; \
+    test "${actual_fpr}" = "${BRIDGE_KEY_FPR}" \
+      || { echo "key fingerprint mismatch: ${actual_fpr}" >&2; exit 1; }; \
+    \
     gpg --dearmor --output "/tmp/debsig.gpg" /tmp/bridge_pubkey.gpg; \
     mkdir -p "/usr/share/debsig/keyrings/${BRIDGE_KEY_ID}" \
              "/etc/debsig/policies/${BRIDGE_KEY_ID}"; \
@@ -64,7 +72,16 @@ RUN set -eux; \
       /tmp/bridge.deb \
       ca-certificates gnupg pass socat tzdata; \
     rm -rf /var/lib/apt/lists/* /tmp/bridge.deb; \
-    useradd --create-home --home-dir /home/bridge --shell /bin/bash bridge
+    useradd --create-home --home-dir /home/bridge --shell /bin/bash bridge; \
+    \
+    # The GUI binary cannot run here and is never invoked; removing it drops
+    # the largest unused executable in the image.
+    rm -f /usr/lib/protonmail/bridge/bridge-gui; \
+    \
+    # Nothing in this image needs to change uid, so strip every setuid and
+    # setgid bit rather than leave an escalation path for a compromised
+    # process running as the unprivileged user.
+    find / -xdev -perm /6000 -type f -exec chmod -s {} + 2>/dev/null || true
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh

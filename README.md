@@ -1,58 +1,122 @@
 # proton-bridge-image
 
 A container image for [Proton Mail Bridge](https://proton.me/mail/bridge),
-built from Proton's own signed package.
+built from the package Proton signs and publishes.
 
-Proton ships no official container. The community images that exist are built
-by third parties, perform no signature verification, and drift out of date —
-at the time of writing the most popular one was pinned to Bridge 3.19.0 from
-April 2025, while 3.25.0 was current and flagged by Proton as containing
-significant security improvements. Bridge holds a full mail session and
-terminates TLS for your clients, so that gap matters.
+Bridge is the piece of software that holds a full Proton session, decrypts your
+mail, and serves it over IMAP to whatever clients you point at it. That makes
+it worth being careful about where the binary came from. Proton distributes a
+signed `.deb` but no container image, so this repository builds one and makes
+the provenance checkable rather than assumed.
 
-This image removes the third party from the trust chain.
+## How the binary is trusted
 
-## What is verified
+The build performs three checks, in order, and stops at the first failure.
+None of them produce a warning that a rushed rebuild could scroll past.
 
-The build fails, rather than warns, if either check fails:
+**The trust anchor is verified before it is used.** Proton's public key is
+committed at `keys/bridge_pubkey.gpg`, and the build compares its fingerprint
+against `D51E 64D3 E63E DC3E EF78 64CE E2C7 5D68 E623 4B07`. Replacing that
+file with another valid key does not redirect the trust anchor; it fails the
+build.
 
-1. **Checksum** — the downloaded `.deb` must match the pinned `BRIDGE_SHA256`.
-2. **Signature** — `debsig-verify` must confirm the package is signed by
-   Proton's Bridge key, `D51E 64D3 E63E DC3E EF78 64CE E2C7 5D68 E623 4B07`,
-   whose public half is committed at `keys/bridge_pubkey.gpg`.
+**The download must be the exact artifact that was pinned.** `BRIDGE_SHA256`
+is checked against the `.deb` fetched from `proton.me`. The download URL is
+fixed in the Dockerfile, so a build argument cannot point it elsewhere.
 
-The base image is pinned by digest, so a rebuild cannot silently pick up a
-different Debian. Released images are signed with cosign in keyless mode and
-carry build provenance and an SBOM.
+**The package must carry Proton's signature.** `debsig-verify` checks the
+`.deb` against the verified key using the policy in `debsig/`. A build only
+succeeds after printing:
 
-## Usage
+```
+debsig: Verified package from 'Proton Technologies AG (Proton Mail Bridge developers)'
+```
 
-One-time login (interactive, needs your password and 2FA):
+The base image is pinned by digest, so a rebuild months later resolves to the
+same Debian rather than whatever `bookworm-slim` points at that day.
+
+## The image itself
+
+Bridge runs as an unprivileged user with no way to become another one. The
+`.deb` is packaged for desktops, so the image is trimmed to what a headless
+service actually needs:
+
+- runs as uid 1000; nothing outside its home directory is writable
+- every setuid and setgid bit is stripped, so a compromised process has no
+  local escalation path through `su`, `mount` or friends
+- the GUI binary, which cannot run in a container and is never invoked, is
+  removed
+- a healthcheck reports unhealthy if the IMAP listener stops answering
+
+It runs correctly under a hardened runtime, which is worth applying:
+
+```yaml
+read_only: true
+tmpfs: [/tmp]
+cap_drop: [ALL]
+security_opt: [no-new-privileges]
+```
+
+Bridge needs a keychain even when headless. On Linux it uses `pass`, which
+needs a GPG key, so the entrypoint creates both on first run and keeps them in
+the mounted home. The key has no passphrase, because an unattended container
+has nowhere to prompt for one. The volume therefore holds material equivalent
+to your Proton session, and deserves the same care as the mail it unlocks.
+
+## Published images
+
+Releases are built by GitHub Actions and pushed to
+`ghcr.io/nyactl/proton-bridge-image`. Each carries build provenance and an
+SBOM, and is signed with cosign in keyless mode, so the signing identity is the
+workflow itself and there is no private key anywhere to leak:
+
+```bash
+cosign verify ghcr.io/nyactl/proton-bridge-image:3.25.0 \
+  --certificate-identity-regexp 'https://github.com/nyactl/proton-bridge-image/.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Pull requests build and verify without publishing, so a change to the pinned
+checksum or the committed key is caught before anything ships. A monthly
+rebuild picks up Debian security updates even when Bridge has not moved.
+
+## Running it
+
+Log in once. This is interactive and needs your password and second factor:
 
 ```bash
 docker run --rm -it -v bridge-state:/home/bridge \
-  ghcr.io/nyactl/proton-bridge-image:latest init
+  ghcr.io/nyactl/proton-bridge-image:3.25.0 init
 # >>> login
 # >>> info     # note the generated username and password
 # >>> exit
 ```
 
-Then run it:
+Then run it as a service:
 
 ```bash
 docker run -d --name proton-bridge \
   -v bridge-state:/home/bridge \
   --restart unless-stopped \
-  ghcr.io/nyactl/proton-bridge-image:latest
+  ghcr.io/nyactl/proton-bridge-image:3.25.0
 ```
 
-IMAP is on 143 and SMTP on 25. Publish them on loopback only
-(`-p 127.0.0.1:1143:143`) or leave them unpublished and reach the container
-over a private network — Bridge is an unauthenticated-to-the-network service
-guarded only by its generated password, so it does not belong on a LAN
-interface.
+IMAP is on 143 and SMTP on 25. Bridge protects them with the password it
+generated for you and nothing else, so keep them on a private container network
+or bound to loopback. They do not belong on a LAN interface.
 
-## Bumping the Bridge version
+If the home directory is a bind mount, it must be owned by uid 1000. GPG
+refuses to use a keyring directory whose permissions it cannot set, and the
+entrypoint says so plainly rather than restarting forever.
+
+Bridge issues its certificate for `127.0.0.1`. A client that reaches it under a
+different name may reject that certificate, depending on whether the client
+checks hostnames. Connect on an address the certificate covers, or pin the
+certificate in that client.
+
+## Updating Bridge
+
+Take the checksum from a download you performed yourself:
 
 ```bash
 V=3.25.0
@@ -60,29 +124,19 @@ curl -fsSLO "https://proton.me/download/bridge/protonmail-bridge_${V}-1_amd64.de
 sha256sum "protonmail-bridge_${V}-1_amd64.deb"
 ```
 
-Put the version and checksum into the `BRIDGE_VERSION` and `BRIDGE_SHA256`
-build arguments in the `Dockerfile`, and tag a release. Do not take the
-checksum from anywhere but a download you performed yourself.
+Update `BRIDGE_VERSION` and `BRIDGE_SHA256` in the Dockerfile together, then
+tag a release.
 
-## Notes and limits
+## amd64 only
 
-- **amd64 only.** Proton publishes the `.deb` for amd64, and the signature
-  chain is the point of this image. An arm64 image would mean compiling from
-  source, which is a different and weaker verification story.
-- **The keychain is unlocked.** Bridge needs `pass`, which needs a GPG key;
-  the entrypoint generates one without a passphrase on first run, because an
-  unattended container has nowhere to prompt. Protect the volume accordingly —
-  it holds the Proton session.
-- **Listeners are republished with socat.** Bridge binds loopback and offers
-  no setting to change it, so the entrypoint forwards to the container's
-  interface. The TLS session is still Bridge's own, end to end.
-- **The certificate is issued for `127.0.0.1`.** A client connecting by
-  container or host name may fail hostname verification. Connect by an address
-  the certificate covers, or pin the certificate and disable hostname checking
-  in that client specifically.
+Proton publishes the signed `.deb` for amd64. There is no arm64 or armhf
+package, so an arm64 image would have to be compiled from source, and the
+signature check that this repository exists to perform would have nothing to
+check. That trade is not worth making quietly, so the image is amd64 only and
+says so.
 
 ## License
 
-MIT, see `LICENSE`. The image it builds contains Proton Mail Bridge, which is
-GPL-3.0-only and whose source Proton publishes at
+MIT, see `LICENSE`. The image contains Proton Mail Bridge, which is
+GPL-3.0-only; Proton publishes its source at
 <https://github.com/ProtonMail/proton-bridge>.
