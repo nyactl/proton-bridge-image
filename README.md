@@ -41,7 +41,8 @@ Bridge runs as an unprivileged user with no way to become another one. The
 `.deb` is packaged for desktops, so the image is trimmed to what a headless
 service actually needs:
 
-- runs as uid 1000; nothing outside its home directory is writable
+- runs as uid 1000; nothing outside its home directory is writable, which is
+  also where Bridge keeps the updates it installs (see below)
 - every setuid and setgid bit is stripped, so a compromised process has no
   local escalation path through `su`, `mount` or friends
 - the GUI binary, which cannot run in a container and is never invoked, is
@@ -114,9 +115,29 @@ different name may reject that certificate, depending on whether the client
 checks hostnames. Connect on an address the certificate covers, or pin the
 certificate in that client.
 
-## Updating Bridge
+## Updates after the first start
 
-Take the checksum from a download you performed yourself:
+The pinned version is where a volume starts, not where it stays. Bridge checks
+for updates while it runs, downloads them into its home directory and switches
+to them, just as the desktop app does. Proton signs those updates too, and
+Bridge verifies the signature before installing one, so the trust anchor is
+still Proton's key. What changes is who performs the check: the build verifies
+the pinned package, and Bridge verifies everything after it.
+
+That is a deliberate trade. A security fix arrives the day Proton publishes it,
+not whenever this image is next rebuilt. The cost is that the image tag no
+longer tells you what is running, and a release that changes behaviour lands
+whenever Proton ships it rather than when you choose to deploy. The greeting
+Bridge sends to every IMAP connection names the running version.
+
+Updates live in the mounted home, so they survive restarts and a recreated
+container. A new volume starts again from the pinned version.
+
+## Bumping the pinned version
+
+Auto-update does not make this pointless: a fresh volume starts from the pin,
+so it should not lag months behind. Take the checksum from a download you
+performed yourself:
 
 ```bash
 V=3.25.0
