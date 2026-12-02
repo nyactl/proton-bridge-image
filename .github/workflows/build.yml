@@ -46,8 +46,9 @@ jobs:
       # design; the inner binary is the headless one.
       - name: Smoke test
         run: |
+          version="$(sed -n 's/^ARG BRIDGE_VERSION=//p' Dockerfile)"
           docker run --rm --entrypoint /usr/lib/protonmail/bridge/bridge \
-            proton-bridge:ci --version | tee /dev/stderr | grep -q "${BRIDGE_VERSION:-3.25.0}"
+            proton-bridge:ci --version | tee /dev/stderr | grep -qF "$version"
           docker run --rm --entrypoint id proton-bridge:ci | grep -q 'uid=1000(bridge)'
 
       - name: Log in to the registry

@@ -11,10 +11,10 @@
 # together; see README for how to obtain the checksum.
 
 # Pinned by digest so the base cannot change under a rebuild.
-FROM debian:bookworm-slim@sha256:362e64223cc0da95422b3b13c045186fc0a81250e765d31c025fbddf257f6143 AS verify
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS verify
 
-ARG BRIDGE_VERSION=3.25.0
-ARG BRIDGE_SHA256=6b0318f4f425ef1a19b63e2bd589bc1036d95f073cb9ac26b42c0fc63a8bc275
+ARG BRIDGE_VERSION=3.27.2
+ARG BRIDGE_SHA256=cf08332dcc4a332c3592476855e2007e6daadbcdac11fab6af83470a3255a8dc
 # Long key id of Proton's Bridge signing key. The keyring and policy
 # directories are named after it, which is how debsig-verify finds them.
 ARG BRIDGE_KEY_ID=E2C75D68E6234B07
@@ -55,7 +55,7 @@ RUN set -eux; \
     echo "verified: protonmail-bridge ${BRIDGE_VERSION}"
 
 
-FROM debian:bookworm-slim@sha256:362e64223cc0da95422b3b13c045186fc0a81250e765d31c025fbddf257f6143
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 LABEL org.opencontainers.image.title="Proton Mail Bridge" \
       org.opencontainers.image.description="Headless Proton Mail Bridge from Proton's signed package" \
