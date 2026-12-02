@@ -6,8 +6,8 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
-  # Rebuild monthly so base-image security updates land even when the Bridge
-  # version has not moved.
+  # Rebuild monthly so updates to the packages installed on top of the pinned
+  # base land even when the Bridge version has not moved.
   schedule:
     - cron: '0 4 1 * *'
   workflow_dispatch:

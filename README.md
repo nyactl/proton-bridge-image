@@ -33,7 +33,9 @@ debsig: Verified package from 'Proton Technologies AG (Proton Mail Bridge develo
 ```
 
 The base image is pinned by digest, so a rebuild months later resolves to the
-same Debian rather than whatever `bookworm-slim` points at that day.
+same Debian rather than whatever `bookworm-slim` points at that day. Dependabot
+opens a pull request when a new digest is published, so a base update goes
+through the same verified build as any other change.
 
 ## The image itself
 
@@ -79,7 +81,8 @@ cosign verify ghcr.io/nyactl/proton-bridge-image:3.27.2 \
 
 Pull requests build and verify without publishing, so a change to the pinned
 checksum or the committed key is caught before anything ships. A monthly
-rebuild picks up Debian security updates even when Bridge has not moved.
+rebuild refreshes the packages installed on top of the base even when Bridge
+has not moved; the base itself only moves with its pinned digest.
 
 ## Running it
 
