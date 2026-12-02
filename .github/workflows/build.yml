@@ -98,3 +98,15 @@ jobs:
           for tag in $TAGS; do
             cosign sign --yes "${tag%%:*}@${DIGEST}"
           done
+
+  # GitHub disables scheduled workflows after 60 days without a push;
+  # re-enabling on every scheduled run resets that timer.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/build.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
