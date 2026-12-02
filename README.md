@@ -72,7 +72,7 @@ SBOM, and is signed with cosign in keyless mode, so the signing identity is the
 workflow itself and there is no private key anywhere to leak:
 
 ```bash
-cosign verify ghcr.io/nyactl/proton-bridge-image:3.25.0 \
+cosign verify ghcr.io/nyactl/proton-bridge-image:3.27.2 \
   --certificate-identity-regexp 'https://github.com/nyactl/proton-bridge-image/.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -87,7 +87,7 @@ Log in once. This is interactive and needs your password and second factor:
 
 ```bash
 docker run --rm -it -v bridge-state:/home/bridge \
-  ghcr.io/nyactl/proton-bridge-image:3.25.0 init
+  ghcr.io/nyactl/proton-bridge-image:3.27.2 init
 # >>> login
 # >>> info     # note the generated username and password
 # >>> exit
@@ -99,7 +99,7 @@ Then run it as a service:
 docker run -d --name proton-bridge \
   -v bridge-state:/home/bridge \
   --restart unless-stopped \
-  ghcr.io/nyactl/proton-bridge-image:3.25.0
+  ghcr.io/nyactl/proton-bridge-image:3.27.2
 ```
 
 IMAP is on 143 and SMTP on 25. Bridge protects them with the password it
@@ -140,7 +140,7 @@ so it should not lag months behind. Take the checksum from a download you
 performed yourself:
 
 ```bash
-V=3.25.0
+V=3.27.2
 curl -fsSLO "https://proton.me/download/bridge/protonmail-bridge_${V}-1_amd64.deb"
 sha256sum "protonmail-bridge_${V}-1_amd64.deb"
 ```
