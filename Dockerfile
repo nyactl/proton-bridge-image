@@ -11,7 +11,7 @@
 # together; see README for how to obtain the checksum.
 
 # Pinned by digest so the base cannot change under a rebuild.
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS verify
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS verify
 
 ARG BRIDGE_VERSION=3.27.2
 ARG BRIDGE_SHA256=cf08332dcc4a332c3592476855e2007e6daadbcdac11fab6af83470a3255a8dc
@@ -55,7 +55,7 @@ RUN set -eux; \
     echo "verified: protonmail-bridge ${BRIDGE_VERSION}"
 
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 LABEL org.opencontainers.image.title="Proton Mail Bridge" \
       org.opencontainers.image.description="Headless Proton Mail Bridge from Proton's signed package" \
